@@ -1,0 +1,29 @@
+# Data: too large for GitHub (100 MB limit per file)
+data/raw/*
+!data/raw/.gitkeep
+*.csv
+*.parquet
+*.duckdb
+*.zip
+
+# Secrets: never upload the following files to GitHub
+.env
+*.json
+!package.json
+*-key.json
+*service-account*
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# dbt / Meltano generated folders
+target/
+dbt_packages/
+logs/
+.meltano/
+
+# Editors and OS
+.vscode/
+.DS_Store
