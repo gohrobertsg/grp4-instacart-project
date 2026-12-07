@@ -1,0 +1,39 @@
+version: 2
+models:
+  - name: mart_monthly_trend
+    description: Activity by customer tenure month (30-day buckets since first order).
+    columns:
+      - name: tenure_month
+        tests: [unique, not_null]
+  - name: mart_product_performance
+    description: Product league table - units, reach, reorder rate, cart position, rank.
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+  - name: mart_department_performance
+    description: Department-level volume and loyalty.
+    columns:
+      - name: department
+        tests: [unique, not_null]
+  - name: mart_order_timing
+    description: Orders by day-of-week x hour.
+    columns:
+      - name: time_slot_key
+        tests: [unique, not_null]
+  - name: mart_customer_segments
+    description: Segment scorecard.
+    columns:
+      - name: customer_segment
+        tests: [unique, not_null]
+  - name: mart_headline_kpis
+    description: One-row headline KPIs (customers, orders, items, basket size, reorder rate, cadence).
+  - name: mart_days_between_orders
+    description: Orders by days since the prior order (0-30, 30 = 30 or more).
+  - name: mart_segment_spend_curve
+    description: Median running estimated spend and items per segment at each tenure month (months 1-12).
+  - name: mart_segment_department
+    description: Department mix of each customer segment's purchases.
+  - name: mart_cart_position
+    description: Reorder rate by add-to-cart position.
+  - name: mart_product_pairs
+    description: Product-pair affinities (support, confidence, lift) among the top-200 products, 25% order sample.

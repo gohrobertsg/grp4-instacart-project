@@ -1,0 +1,22 @@
+department_id,department,est_avg_unit_price_usd
+1,frozen,4.50
+2,other,4.00
+3,bakery,3.50
+4,produce,2.00
+5,alcohol,12.00
+6,international,3.50
+7,beverages,4.00
+8,pets,8.00
+9,dry goods pasta,2.50
+10,bulk,5.00
+11,personal care,6.00
+12,meat seafood,8.00
+13,pantry,3.50
+14,breakfast,4.00
+15,canned goods,2.00
+16,dairy eggs,3.50
+17,household,6.00
+18,babies,6.00
+19,snacks,3.50
+20,deli,5.00
+21,missing,4.00

@@ -1,0 +1,295 @@
+{
+  "run_at": "2026-11-17 15:33",
+  "checks": [
+    {
+      "name": "raw.orders key columns not null",
+      "category": "completeness",
+      "severity": "error",
+      "sql": "select count(*) from raw.orders where order_id is null or user_id is null or eval_set is null or order_number is null or order_dow is null or order_hour_of_day is null",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw.orders days_since_prior null only on first order",
+      "category": "completeness",
+      "severity": "error",
+      "sql": "select count(*) from raw.orders where (days_since_prior_order is null) <> (order_number = 1)",
+      "threshold": 0,
+      "note": "NULL is expected for a customer's first order - nothing to compare against.",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw order lines key columns not null",
+      "category": "completeness",
+      "severity": "error",
+      "sql": "select (select count(*) from raw.order_products_prior where order_id is null or product_id is null or add_to_cart_order is null or reordered is null) + (select count(*) from raw.order_products_train where order_id is null or product_id is null or add_to_cart_order is null or reordered is null)",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw.products name not null/blank",
+      "category": "completeness",
+      "severity": "error",
+      "sql": "select count(*) from raw.products where product_name is null or trim(product_name) = ''",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw.orders order_id unique",
+      "category": "uniqueness",
+      "severity": "error",
+      "sql": "select count(*) - count(distinct order_id) from raw.orders",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw.products product_id unique",
+      "category": "uniqueness",
+      "severity": "error",
+      "sql": "select count(*) - count(distinct product_id) from raw.products",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw prior lines (order_id, product_id) unique",
+      "category": "uniqueness",
+      "severity": "error",
+      "sql": "select count(*) - count(distinct (order_id, product_id)) from raw.order_products_prior",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "raw train lines (order_id, product_id) unique",
+      "category": "uniqueness",
+      "severity": "error",
+      "sql": "select count(*) - count(distinct (order_id, product_id)) from raw.order_products_train",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "core.dim_customer user_id unique",
+      "category": "uniqueness",
+      "severity": "error",
+      "sql": "select count(*) - count(distinct user_id) from core.dim_customer",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "order_dow in 0-6",
+      "category": "validity",
+      "severity": "error",
+      "sql": "select count(*) from raw.orders where order_dow not between 0 and 6",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "order_hour_of_day in 0-23",
+      "category": "validity",
+      "severity": "error",
+      "sql": "select count(*) from raw.orders where order_hour_of_day not between 0 and 23",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "days_since_prior_order in 0-30",
+      "category": "validity",
+      "severity": "error",
+      "sql": "select count(*) from raw.orders where days_since_prior_order not between 0 and 30",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "reordered flag is 0/1",
+      "category": "validity",
+      "severity": "error",
+      "sql": "select count(*) from raw.order_products_prior where reordered not in (0, 1)",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "eval_set in (prior, train, test)",
+      "category": "validity",
+      "severity": "error",
+      "sql": "select count(*) from raw.orders where eval_set not in ('prior','train','test')",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "product names have no leading/trailing spaces",
+      "category": "validity",
+      "severity": "warn",
+      "sql": "select count(*) from raw.products where product_name <> trim(product_name)",
+      "threshold": 0,
+      "note": "Cleaned in stg_products with trim().",
+      "offending": 4,
+      "passed": false
+    },
+    {
+      "name": "products assigned to a real department/aisle",
+      "category": "validity",
+      "severity": "warn",
+      "sql": "select count(*) from raw.products p join raw.departments d using (department_id) where d.department = 'missing'",
+      "threshold": 0,
+      "note": "Source labels ~2.5% of products 'missing'. Kept and flagged is_uncategorised.",
+      "offending": 1258,
+      "passed": false
+    },
+    {
+      "name": "share of order gaps capped at 30 days (pct x100)",
+      "category": "validity",
+      "severity": "warn",
+      "sql": "select round(10000.0 * avg((days_since_prior_order = 30)::int)) from raw.orders where days_since_prior_order is not null",
+      "threshold": 0,
+      "note": "Instacart truncates gaps at 30 days; 30 means '30 or more'. Affects recency precision.",
+      "offending": 1149,
+      "passed": false
+    },
+    {
+      "name": "order lines -> orders",
+      "category": "integrity",
+      "severity": "error",
+      "sql": "select count(*) from raw.order_products_prior l left join raw.orders o using (order_id) where o.order_id is null",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "order lines -> products",
+      "category": "integrity",
+      "severity": "error",
+      "sql": "select count(*) from raw.order_products_prior l left join raw.products p using (product_id) where p.product_id is null",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "products -> aisles",
+      "category": "integrity",
+      "severity": "error",
+      "sql": "select count(*) from raw.products p left join raw.aisles a using (aisle_id) where a.aisle_id is null",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "products -> departments",
+      "category": "integrity",
+      "severity": "error",
+      "sql": "select count(*) from raw.products p left join raw.departments d using (department_id) where d.department_id is null",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "prior lines only belong to 'prior' orders",
+      "category": "integrity",
+      "severity": "error",
+      "sql": "select count(*) from raw.order_products_prior l join raw.orders o using (order_id) where o.eval_set <> 'prior'",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "no reorders on a customer's first order",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select count(*) from core.fct_order_items where order_number = 1 and is_reordered",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "cart positions run 1..N with no gaps",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select count(*) from (select order_id from core.fct_order_items group by 1 having max(add_to_cart_order) <> count(*) or min(add_to_cart_order) <> 1)",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "order numbers are consecutive per customer",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select count(*) from (select user_id from raw.orders group by 1 having max(order_number) <> count(*) or min(order_number) <> 1)",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "fact lines reconcile to raw (prior + train)",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select abs((select count(*) from core.fct_order_items) - (select count(*) from raw.order_products_prior) - (select count(*) from raw.order_products_train))",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "basket_size totals reconcile header vs line fact",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select abs((select sum(basket_size) from core.fct_orders) - (select count(*) from core.fct_order_items))",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "cumulative spend never decreases per customer",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select count(*) from (select cumulative_est_spend_usd - lag(cumulative_est_spend_usd) over (partition by user_id order by order_number) as d from core.fct_orders) where d < 0",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    },
+    {
+      "name": "every customer has exactly one latest (train/test) order",
+      "category": "consistency",
+      "severity": "error",
+      "sql": "select count(*) from (select user_id from core.fct_orders group by 1 having sum(is_latest_order::int) <> 1)",
+      "threshold": 0,
+      "note": "",
+      "offending": 0,
+      "passed": true
+    }
+  ]
+}

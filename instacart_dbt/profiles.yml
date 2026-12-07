@@ -1,0 +1,24 @@
+# dbt connection to Google BigQuery.
+#
+#   dbt build --profiles-dir .
+#
+# Settings come from environment variables (see README "Quick start"):
+#   GCP_PROJECT        your GCP project id                         (required)
+#   BQ_LOCATION        dataset location, default asia-southeast1   (Singapore)
+#   BQ_DATASET_PREFIX  optional dataset prefix, e.g. instacart_
+#   GOOGLE_APPLICATION_CREDENTIALS  path to a service-account key  (optional; otherwise
+#                      `gcloud auth application-default login` credentials are used)
+instacart:
+  target: bigquery
+  outputs:
+    bigquery:
+      type: bigquery
+      method: "{{ 'service-account' if env_var('GOOGLE_APPLICATION_CREDENTIALS', '') else 'oauth' }}"
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS', '') }}"
+      project: "{{ env_var('GCP_PROJECT', 'your-gcp-project-id') }}"
+      dataset: "{{ env_var('BQ_DATASET_PREFIX', '') }}staging"
+      location: "{{ env_var('BQ_LOCATION', 'asia-southeast1') }}"
+      threads: 4
+      job_execution_timeout_seconds: 600
+      job_retries: 2
+      priority: interactive

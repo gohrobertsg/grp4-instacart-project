@@ -1,0 +1,20 @@
+version: 2
+models:
+  - name: stg_orders
+    description: Typed, cleaned orders (one row per order).
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: order_dow
+        tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1, 2, 3, 4, 5, 6]
+                quote: false
+  - name: stg_products
+    description: Products with aisle and department names; whitespace trimmed; organic & uncategorised flags.
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+  - name: stg_order_products
+    description: Prior + train order lines unioned and de-duplicated on (order_id, product_id).

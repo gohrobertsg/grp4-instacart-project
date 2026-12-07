@@ -1,0 +1,31 @@
+version: 2
+sources:
+  - name: raw
+    description: Untouched copies of the 6 Instacart CSVs, loaded by ingestion/load_bigquery.py
+    schema: "{{ env_var('BQ_DATASET_PREFIX', '') }}raw"
+    tables:
+      - name: orders
+        columns:
+          - name: order_id
+            tests: [unique, not_null]
+          - name: user_id
+            tests: [not_null]
+          - name: eval_set
+            tests:
+              - accepted_values:
+                  arguments:
+                    values: ["prior", "train", "test"]
+      - name: order_products_prior
+      - name: order_products_train
+      - name: products
+        columns:
+          - name: product_id
+            tests: [unique, not_null]
+      - name: aisles
+        columns:
+          - name: aisle_id
+            tests: [unique, not_null]
+      - name: departments
+        columns:
+          - name: department_id
+            tests: [unique, not_null]
