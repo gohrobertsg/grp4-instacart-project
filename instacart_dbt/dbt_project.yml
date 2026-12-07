@@ -1,0 +1,27 @@
+name: instacart
+version: "1.0.0"
+config-version: 2
+profile: instacart
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  instacart:
+    staging:
+      +schema: staging
+      +materialized: view        # thin, cheap, always fresh
+    core:
+      +schema: core
+      +materialized: table       # star schema: dims + facts
+    marts:
+      +schema: marts
+      +materialized: table       # pre-aggregated, analyst/BI ready
+
+seeds:
+  instacart:
+    +schema: reference

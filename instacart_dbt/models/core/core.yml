@@ -1,0 +1,79 @@
+version: 2
+models:
+  - name: dim_product
+    description: "Product dimension (49,688 products) - denormalised with aisle and department."
+    columns:
+      - name: product_id
+        description: Surrogate = natural key from source.
+        tests: [unique, not_null]
+      - name: department
+        tests: [not_null]
+      - name: est_unit_price_usd
+        description: Illustrative department-level price assumption (see seed docs).
+        tests: [not_null]
+
+  - name: dim_time_slot
+    description: Day-of-week x hour dimension (168 rows). dow 0 assumed = Sunday.
+    columns:
+      - name: time_slot_key
+        tests: [unique, not_null]
+
+  - name: dim_customer
+    description: One row per customer with lifetime behaviour metrics and a rule-based segment.
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: total_orders
+        tests: [not_null]
+      - name: customer_segment
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['1. Power Weekly Shoppers', '2. Loyal Regulars', '3. Occasional Stock-up',
+                         '4. Lapsing / Monthly', '5. New / Trial']
+
+  - name: fct_orders
+    description: "Order-grain fact. Includes basket size, reorders, estimated value, customer timeline and running spend."
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: user_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: user_id
+      - name: time_slot_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_time_slot')
+                field: time_slot_key
+      - name: eval_set
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['prior', 'train', 'test']
+
+  - name: fct_order_items
+    description: "Order-line fact (~33.8M rows): the finest grain, one row per product in an order."
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: user_id
+        tests: [not_null]

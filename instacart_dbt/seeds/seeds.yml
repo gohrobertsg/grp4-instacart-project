@@ -1,0 +1,14 @@
+version: 2
+seeds:
+  - name: department_price_assumptions
+    description: >
+      ENRICHMENT / ASSUMPTION. Instacart's public data has no prices. This reference
+      table gives an *illustrative* average unit price per department so we can show
+      an "estimated sales value". It is NOT sourced pricing - replace with a real
+      price feed (e.g. a retailer catalogue) before using value figures for decisions.
+      All headline KPIs in the analysis use units and orders, which are exact.
+    columns:
+      - name: department_id
+        tests: [unique, not_null]
+      - name: est_avg_unit_price_usd
+        tests: [not_null]

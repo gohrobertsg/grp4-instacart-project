@@ -1,0 +1,60 @@
+name: instacart-pipeline
+
+# CI/CD + scheduling
+#  test:      every push / PR to main - offline checks of the BigQuery pipeline: dbt models compile
+#             to valid BigQuery SQL, the quality checks are valid BigQuery SQL, and the loader and
+#             quality suite behave correctly against a mocked BigQuery client. No cloud account needed.
+#  bigquery:  nightly at 02:00 SGT and on manual run - `dbt build` (all models + 60 tests) and the
+#             data-quality suite against the BigQuery warehouse.
+#             Runs only when the repository variable GCP_PROJECT and the secret GCP_SA_KEY are set.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 18 * * *"        # 18:00 UTC = 02:00 Asia/Singapore
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Offline pipeline tests
+        run: pytest -q
+
+  bigquery:
+    needs: test
+    if: vars.GCP_PROJECT != '' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+      BQ_LOCATION: ${{ vars.BQ_LOCATION || 'asia-southeast1' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Transform + test in BigQuery (raw is loaded by ingestion/load_bigquery.py)
+        run: python orchestration/run_pipeline.py --skip-load --skip-notebook
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: data-quality-report
+          path: |
+            reports/data_quality_report.md
+            reports/data_quality_results.json
+            logs/
