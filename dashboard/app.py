@@ -82,12 +82,6 @@ def load(table: str) -> pd.DataFrame:
     return query(f"select * from marts.{table}")
 
 
-@st.cache_data
-def load_dq() -> dict | None:
-    p = REPO / "reports" / "data_quality_results.json"
-    return json.loads(p.read_text()) if p.exists() else None
-
-
 try:
     kpi = load("mart_headline_kpis").iloc[0]
 except Exception as exc:  # warehouse missing or not built yet
@@ -159,7 +153,7 @@ c[4].metric("Reorder share", f"{kpi.reorder_rate:.0%}", help="Share of all items
 c[5].metric("Median order gap", f"{kpi.median_days_between_orders:.0f} days")
 
 tabs = st.tabs(["Summary", "1 · Customers", "2 · Frequency", "3 · Retention risk", "4 · Products",
-                "5 · Timing", "6 · Basket", "Data quality"])
+                "5 · Timing", "6 · Basket"])
 
 # ------------------------------------------------------------------ 0 summary
 with tabs[0]:
@@ -385,30 +379,3 @@ with tabs[6]:
     caveat("Lift among the 200 best-selling products, on a deterministic 25% sample of orders. Bar label = orders "
            "containing both. 1.0 = no relationship (dashed line).")
     data_expander(pp, "product_pairs")
-
-# ------------------------------------------------------------------ data quality
-with tabs[7]:
-    st.markdown("#### Can we trust the numbers?")
-    dq = load_dq()
-    if dq is None:
-        st.info("No data-quality report found. Run the pipeline to generate reports/data_quality_results.json.")
-    else:
-        df = pd.DataFrame(dq["checks"])
-        df["result"] = df.apply(lambda r: "PASS" if r.passed else ("FAIL" if r.severity == "error" else "WARN"), axis=1)
-        k = st.columns(4)
-        k[0].metric("Checks in DQ suite", len(df))
-        k[1].metric("Passed", int((df.result == "PASS").sum()))
-        k[2].metric("Warnings (known caveats)", int((df.result == "WARN").sum()))
-        k[3].metric("Blocking failures", int((df.result == "FAIL").sum()))
-        st.caption(f"Last run: {dq['run_at']}. A further 60 dbt tests run inside every build.")
-        st.dataframe(df[["result", "category", "name", "severity", "offending", "note"]]
-                     .rename(columns={"result": "Result", "category": "Category", "name": "Check",
-                                      "severity": "Severity", "offending": "Offending rows", "note": "Note"}),
-                     width="stretch", hide_index=True)
-    st.markdown("**Ingestion audit trail**")
-    try:
-        st.dataframe(query("select table_name, source_file, row_count, seconds, loaded_at "
-                           "from raw._load_audit order by loaded_at desc limit 6"),
-                     width="stretch", hide_index=True)
-    except Exception:
-        st.caption("Audit table not available.")

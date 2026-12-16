@@ -49,37 +49,6 @@ def test_dbt_models_compile_to_valid_bigquery_sql(tmp_path):
             dialect="bigquery", unsupported_level=sqlglot.ErrorLevel.RAISE)
 
 
-# ---------------------------------------------------------------- data quality
-def test_quality_checks_are_valid_bigquery_sql():
-    import sqlglot
-    from quality.data_quality_checks import CHECKS
-    for c in CHECKS:
-        sql = c.sql.format(raw="`demo-project`.raw", core="`demo-project`.core")
-        sqlglot.parse_one(sql, read="bigquery").sql(dialect="bigquery", unsupported_level=sqlglot.ErrorLevel.RAISE)
-
-
-def test_quality_suite_with_mocked_bigquery(monkeypatch):
-    """The suite sends all 29 checks to BigQuery with real dataset names, and flags
-    error checks with offending rows as blocking failures."""
-    from quality import data_quality_checks as dq
-    monkeypatch.setenv("GCP_PROJECT", "demo-project")
-    sent = []
-
-    def fake_query(sql):
-        sent.append(sql)
-        duplicate_orders = "count(*) - count(distinct order_id) from `demo-project`.raw.orders" in sql
-        return mock.Mock(result=lambda: [[5 if duplicate_orders else 0]])    # inject 5 duplicate orders
-    client = mock.MagicMock()
-    client.query.side_effect = fake_query
-    with mock.patch("google.cloud.bigquery.Client", return_value=client):
-        checks = dq.run()
-    assert len(sent) == len(dq.CHECKS) == 29
-    assert all("{raw}" not in s and "{core}" not in s for s in sent)
-    assert any("`demo-project`.raw.orders" in s for s in sent)
-    failed = [c.name for c in checks if not c.passed and c.severity == "error"]
-    assert failed == ["raw.orders order_id unique"]
-
-
 # ---------------------------------------------------------------- loader
 def test_bigquery_loader_with_mocked_client():
     """load_csvs() against a mocked BigQuery client: dataset + audit table created, one CSV

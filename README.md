@@ -1,13 +1,13 @@
 # Instacart Market Basket — End-to-End ELT Pipeline & Analysis
 **Module 2 Assignment · Group 4** · Data Science & AI
 
-We built a reproducible ELT data platform on **Google Cloud**. It loads Instacart's 6 raw CSV files (≈ 37 million rows) straight into **BigQuery**. **dbt** then models them into a **star schema** inside BigQuery, guarded by **89 automated quality checks**, and serves analyst-ready tables to a **Jupyter / SQLAlchemy / pandas** analysis, a **Streamlit** dashboard and an executive slide deck.
+We built a reproducible ELT data platform on **Google Cloud**. It loads Instacart's 6 raw CSV files (≈ 37 million rows) straight into **BigQuery**. **dbt** then models them into a **star schema** inside BigQuery, guarded by **60 automated dbt tests**, and serves analyst-ready tables to a **Jupyter / SQLAlchemy / pandas** analysis, a **Streamlit** dashboard and an executive slide deck.
 
 | Deliverable | Where |
 |---|---|
 | Extract & load into BigQuery (6 CSV files → BigQuery dataset `raw`) | [`ingestion/load_bigquery.py`](ingestion/load_bigquery.py) |
 | Star schema + ELT (dbt on BigQuery) | [`instacart_dbt/`](instacart_dbt/) |
-| Data-quality testing | dbt tests in `instacart_dbt/models/**.yml` + `instacart_dbt/tests/`, and [`quality/data_quality_checks.py`](quality/data_quality_checks.py) → [`reports/data_quality_report.md`](reports/data_quality_report.md) |
+| Data-quality testing | dbt tests in `instacart_dbt/models/**.yml` + `instacart_dbt/tests/` |
 | Analysis notebook | [`notebooks/instacart_analysis.ipynb`](notebooks/instacart_analysis.ipynb) |
 | Visualisation code | [`src/viz.py`](src/viz.py) (all charts → `reports/figures/`) |
 | Interactive dashboard (Streamlit) | [`dashboard/app.py`](dashboard/app.py): `streamlit run dashboard/app.py` |
@@ -34,13 +34,13 @@ pip install -r requirements.txt
 #                                       order_products__prior, order_products__train)
 export GCP_PROJECT=<your-project-id>                     # Windows: set GCP_PROJECT=...
 export BQ_LOCATION=asia-southeast1                       # default (Singapore)
-python orchestration/run_pipeline.py                     # load → dbt build in BigQuery → DQ → refresh notebook
+python orchestration/run_pipeline.py                     # load → dbt build in BigQuery → refresh notebook
 streamlit run dashboard/app.py                           # dashboard (reads the BigQuery marts)
 pytest -q                                                # offline tests, no GCP needed
 ```
-Each step can also run alone: `python ingestion/load_bigquery.py [--dry-run]`, `cd instacart_dbt && dbt build --profiles-dir .`, `python quality/data_quality_checks.py`.
+Each step can also run alone: `python ingestion/load_bigquery.py [--dry-run]`, `cd instacart_dbt && dbt build --profiles-dir .`.
 
-> **Status:** the BigQuery pipeline has been verified offline. All dbt models and tests compile to valid BigQuery SQL, the 29 quality checks parse as BigQuery SQL, and the loader and quality suite behave correctly against a mocked BigQuery client (see `tests/test_pipeline.py`). The findings, notebook outputs and quality results in this repo come from an earlier full-data run of the same dbt models on a local warehouse, before we moved to BigQuery. A first live run needs your GCP project and credentials and will refresh them.
+> **Status:** the BigQuery pipeline has been verified offline. All dbt models and tests compile to valid BigQuery SQL, and the loader behaves correctly against a mocked BigQuery client (see `tests/test_pipeline.py`). The findings and notebook outputs in this repo come from an earlier full-data run of the same dbt models on a local warehouse, before we moved to BigQuery. A first live run needs your GCP project and credentials and will refresh them.
 
 ---
 
@@ -56,7 +56,6 @@ flowchart LR
       D --> E[marts<br/>11 aggregates]
     end
     D -. 60 dbt tests .-> Q{Quality gates}
-    E -. 29-check DQ suite .-> Q
     E -->|SQLAlchemy + pandas| F[Jupyter analysis<br/>src/viz.py]
     E -->|SQLAlchemy| H[Streamlit dashboard]
     F --> G[Exec deck · README · DQ report]
@@ -82,7 +81,7 @@ flowchart LR
 | Warehouse | **Google BigQuery** | Snowflake, Redshift, PostgreSQL | Serverless and columnar: no servers to manage, scales from 37M rows to billions, pay per query. Partitioning and clustering keep scans (and cost) small. Native to Google Cloud. |
 | Extract & load | **Python + BigQuery load jobs, straight from the CSV files** | Parquet staging in Cloud Storage, pandas `to_gbq`, Fivetran | The simplest reliable route: one step, no extra storage to manage. BigQuery parses the files itself, so nothing is held in memory (pandas would need several GB of RAM for the 577 MB order-lines file). Explicit schema, `WRITE_TRUNCATE` makes reloads idempotent, and row counts are checked against the files. Load jobs carry no query cost. |
 | Transformation | **dbt (dbt-bigquery)** | Dataform, hand-written SQL scripts, pandas | Version-controlled SQL, automatic dependency ordering (`ref()`), built-in testing and documentation, industry standard → easy hand-over. |
-| Data quality | **dbt tests + custom SQL expectation suite** | Great Expectations | dbt tests run *inside* the build and stop bad data reaching marts; the Python suite gives a second, independent check across layers plus a readable report. Great Expectations would add a heavy dependency for the same checks. |
+| Data quality | **dbt tests** | Great Expectations | dbt tests run *inside* the build and stop bad data reaching marts; they are the primary defense. |
 | Analysis | **SQLAlchemy + pandas + matplotlib** in Jupyter | BigQuery console, Tableau | Required by the brief; `src/warehouse.py` connects SQLAlchemy to BigQuery (`sqlalchemy-bigquery`), so the notebook and dashboard share one connection. |
 | Orchestration | **Python orchestrator + GitHub Actions (CI + nightly BigQuery build)** | Cloud Composer (Airflow), Dagster | Four sequential steps don't justify an Airflow server yet. The orchestrator is fail-fast and logged, and the same steps map one-to-one onto a Cloud Composer DAG when needed. |
 
@@ -182,15 +181,12 @@ The public data has **no prices**. We added an external reference table, `seeds/
 
 ## 5. Data-quality testing
 
-**89 automated checks**. On the full dataset they all pass, with 3 non-blocking warnings documented below (results from our full-data run; re-run with `run_pipeline.py` to refresh them on BigQuery).
+**60 automated dbt tests** run during `dbt build` (a failure stops downstream models):
+- **Generic tests**: `unique`, `not_null`, `relationships` (every FK in both facts), `accepted_values` (`eval_set`, `order_dow`, segments)
+- **9 singular logic tests** in `instacart_dbt/tests/`: no duplicate product per order; first order ⇔ NULL gap; gap within 0–30; no reorders on a first order; cart positions run 1..N; one latest order per customer; order lines reconcile to raw; header vs line totals reconcile; Kaggle "test" orders have no lines.
+- **Negative tests** (`tests/test_pipeline.py`): a mocked BigQuery result with duplicate order IDs must fail the dbt test suite, and a load that comes back with missing rows must stop the loader — proving the checks actually fire.
 
-- **60 dbt tests** run during `dbt build` (a failure stops downstream models):
-  - generic: `unique`, `not_null`, `relationships` (every FK in both facts), `accepted_values` (`eval_set`, `order_dow`, segments)
-  - 9 singular logic tests in `instacart_dbt/tests/`: no duplicate product per order; first order ⇔ NULL gap; gap within 0–30; no reorders on a first order; cart positions run 1..N; one latest order per customer; order lines reconcile to raw; header vs line totals reconcile; Kaggle "test" orders have no lines.
-- **29-check expectation suite** (`quality/data_quality_checks.py`) across raw + core — completeness, uniqueness, validity, referential integrity and business-logic consistency. Writes [`reports/data_quality_report.md`](reports/data_quality_report.md) and a JSON for CI.
-- **Negative tests** (`tests/test_pipeline.py`): a mocked BigQuery result with duplicate order IDs must fail the quality suite, and a load that comes back with missing rows must stop the loader — proving the checks actually fire.
-
-Known data caveats surfaced (warnings, not errors): 4 product names with stray whitespace (fixed in staging); 1,258 products (2.5%) in the source's "missing" department (kept, flagged); 11.5% of order gaps sit at the 30-day cap ("30 or more").
+Known data caveats: 4 product names with stray whitespace (fixed in staging); 1,258 products (2.5%) in the source's "missing" department (kept, flagged); 11.5% of order gaps sit at the 30-day cap ("30 or more").
 
 ## 6. Analysis — key findings
 Full detail, code and charts: [`notebooks/instacart_analysis.ipynb`](notebooks/instacart_analysis.ipynb).
@@ -227,16 +223,14 @@ Full detail, code and charts: [`notebooks/instacart_analysis.ipynb`](notebooks/i
 | 4 · Products | Top-N products with reorder rate, department share, reorder rate by cart position | Department filter, top-N, organic only |
 | 5 · Timing | Day × hour heatmap | Orders or basket size |
 | 6 · Basket | Product-pair lift (cross-aisle cross-sell vs same-aisle bundles) | Pair type, minimum pair orders |
-| Data quality | Latest DQ results and the ingestion audit trail | — |
-
-Six small marts were added for it: `mart_headline_kpis`, `mart_days_between_orders`, `mart_segment_spend_curve`, `mart_segment_department`, `mart_cart_position` and `mart_product_pairs`. Every chart has a "View data" panel with a CSV download. 
+Six small marts were added for the dashboard: `mart_headline_kpis`, `mart_days_between_orders`, `mart_segment_spend_curve`, `mart_segment_department`, `mart_cart_position` and `mart_product_pairs`. Every chart has a "View data" panel with a CSV download. 
 
 ## 8. Orchestration
-`orchestration/run_pipeline.py` runs **extract + load (CSV files → BigQuery) → dbt build in BigQuery (models + tests) → DQ suite → notebook refresh**. It is fail-fast and writes timestamped logs to `logs/`; `--skip-load` re-runs only the transform and checks.
+`orchestration/run_pipeline.py` runs **extract + load (CSV files → BigQuery) → dbt build in BigQuery (models + tests) → notebook refresh**. It is fail-fast and writes timestamped logs to `logs/`; `--skip-load` re-runs only the transform and analysis.
 
 GitHub Actions (`.github/workflows/pipeline.yml`) has two jobs:
-- **test** runs on every push/PR. It runs the offline `pytest` suite: models compile to valid BigQuery SQL, the quality checks are valid BigQuery SQL, and the loader and quality suite are checked against a mocked BigQuery client using a committed 300-customer sample of the CSVs.
-- **bigquery** runs nightly at 02:00 SGT and on demand. It runs `dbt build` and the DQ suite against BigQuery once the `GCP_PROJECT` variable and the `GCP_SA_KEY` secret are set.
+- **test** runs on every push/PR. It runs the offline `pytest` suite: models compile to valid BigQuery SQL, and the loader is checked against a mocked BigQuery client using a committed 300-customer sample of the CSVs.
+- **bigquery** runs nightly at 02:00 SGT and on demand. It runs `dbt build` against BigQuery once the `GCP_PROJECT` variable and the `GCP_SA_KEY` secret are set.
 
 Cron, Windows Task Scheduler and managed-GCP options (Cloud Composer, Cloud Scheduler, Cloud Run) are in `orchestration/schedule_examples.md`.
 
@@ -261,12 +255,11 @@ Cron, Windows Task Scheduler and managed-GCP options (Cloud Composer, Cloud Sche
 │   ├── models/marts/             #   analyst-ready aggregates
 │   ├── seeds/                    #   price-assumption enrichment
 │   └── tests/                    #   9 singular logic tests
-├── quality/data_quality_checks.py
 ├── orchestration/                # run_pipeline.py + scheduling examples
 ├── notebooks/instacart_analysis.ipynb
 ├── src/                          # warehouse.py (SQLAlchemy), viz.py (charts)
 ├── dashboard/app.py              # Streamlit dashboard (+ .streamlit/config.toml theme)
-├── reports/                      # figures/, data_quality_report.md
+├── reports/                      # figures/
 ├── docs/architecture.drawio      # draw.io diagrams
 ├── tests/                        # offline pytest suite + 300-customer sample CSVs
 └── .github/workflows/pipeline.yml

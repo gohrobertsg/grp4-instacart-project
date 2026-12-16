@@ -4,8 +4,7 @@ at the first failure (so bad data never reaches the analysis layer).
 
     1. extract + load   6 CSV files -> BigQuery dataset `raw` (load jobs)   (ingestion/load_bigquery.py)
     2. transform + test dbt build: raw -> staging -> core (star schema) -> marts, with 60 tests
-    3. quality          29-check data-quality suite on BigQuery -> reports/
-    4. analyse          refresh notebooks/instacart_analysis.ipynb
+    3. analyse          refresh notebooks/instacart_analysis.ipynb
 
 Usage (after `gcloud auth application-default login` and setting GCP_PROJECT)
     python orchestration/run_pipeline.py
@@ -42,13 +41,13 @@ def step(name: str):
     return deco
 
 
-@step("1/4 extract + load")
+@step("1/3 extract + load")
 def run_load(data_dir: Path) -> None:
     from ingestion.load_bigquery import run as load_bq
     load_bq(data_dir)                                      # CSV files -> BigQuery raw
 
 
-@step("2/4 transform + dbt tests")
+@step("2/3 transform + dbt tests")
 def run_dbt() -> None:
     # dbt runs in its own process; a failing model or test returns a non-zero exit code.
     project = REPO_ROOT / "instacart_dbt"
@@ -58,19 +57,7 @@ def run_dbt() -> None:
         raise RuntimeError("dbt build failed (model error or failing test) - see instacart_dbt/logs/dbt.log")
 
 
-@step("3/4 data quality")
-def run_quality() -> None:
-    from quality.data_quality_checks import run, write_reports
-    checks = run()
-    write_reports(checks, Path(os.getenv("REPORTS_DIR", REPO_ROOT / "reports")))
-    blocking = [c.name for c in checks if not c.passed and c.severity == "error"]
-    warns = [c.name for c in checks if not c.passed and c.severity == "warn"]
-    log.info("DQ: %d checks, %d warnings, %d blocking", len(checks), len(warns), len(blocking))
-    if blocking:
-        raise RuntimeError(f"Blocking data-quality failures: {blocking}")
-
-
-@step("4/4 refresh analysis notebook")
+@step("3/3 refresh analysis notebook")
 def run_notebook() -> None:
     nb = REPO_ROOT / "notebooks" / "instacart_analysis.ipynb"
     subprocess.run([sys.executable, "-m", "jupyter", "nbconvert", "--to", "notebook", "--execute",
@@ -82,7 +69,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Run the Instacart ELT pipeline on BigQuery")
     p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "Data", help="folder with the 6 CSV files")
     p.add_argument("--skip-load", action="store_true", help="skip step 1 (raw tables already loaded)")
-    p.add_argument("--skip-notebook", action="store_true", help="skip step 4")
+    p.add_argument("--skip-notebook", action="store_true", help="skip step 3")
     a = p.parse_args()
 
     if not os.getenv("GCP_PROJECT"):
@@ -98,7 +85,6 @@ def main() -> int:
         if not a.skip_load:
             run_load(a.data_dir.resolve())
         run_dbt()
-        run_quality()
         if not a.skip_notebook:
             run_notebook()
     except Exception as exc:

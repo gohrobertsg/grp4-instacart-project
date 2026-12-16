@@ -1,5 +1,5 @@
 # Raw data is large (700MB+) - keep out of git; see README "Getting the data"
-Data/*.csv
+data/*.csv
 # dbt artefacts
 instacart_dbt/target/
 instacart_dbt/dbt_packages/
