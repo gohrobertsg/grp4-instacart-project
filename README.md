@@ -30,7 +30,7 @@ The account needs the *BigQuery Data Editor* and *BigQuery Job User* roles.
 ```bash
 python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-# put the 6 Instacart CSVs in ./Data  (aisles, departments, products, orders,
+# put the 6 Instacart CSVs in ./data  (aisles, departments, products, orders,
 #                                       order_products__prior, order_products__train)
 export GCP_PROJECT=<your-project-id>                     # Windows: set GCP_PROJECT=...
 export BQ_LOCATION=asia-southeast1                       # default (Singapore)
@@ -246,7 +246,7 @@ Cron, Windows Task Scheduler and managed-GCP options (Cloud Composer, Cloud Sche
 
 ## 10. Repository structure
 ```
-├── Data/                         # raw CSVs (git-ignored, ~700 MB)
+├── data/                         # raw CSVs (git-ignored, ~700 MB)
 ├── ingestion/load_bigquery.py    # EL: 6 CSV files -> BigQuery raw (load jobs, explicit schema)
 ├── instacart_dbt/                # T: dbt project (BigQuery)
 │   ├── macros/sql_helpers.sql    #   shared BigQuery SQL idioms

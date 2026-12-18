@@ -1,7 +1,7 @@
 """
 Extract + Load: the 6 Instacart CSV files -> Google BigQuery (the "EL" of our ELT).
 
-    Data/*.csv  --(BigQuery load jobs)-->  dataset `raw` in your GCP project (one table per file)
+    data/*.csv  --(BigQuery load jobs)-->  dataset `raw` in your GCP project (one table per file)
 
 Each table is loaded straight from the CSV file on disk with:
   * an explicit schema (column names + types), so BigQuery never has to guess types,
@@ -20,7 +20,7 @@ Configuration (environment variables)
                      `gcloud auth application-default login` once instead
 
 Usage
-  python ingestion/load_bigquery.py                     # load all 6 CSVs from ./Data
+  python ingestion/load_bigquery.py                     # load all 6 CSVs from ./data
   python ingestion/load_bigquery.py --data-dir <folder> # load from another folder
   python ingestion/load_bigquery.py --dry-run           # show what would be loaded; touch nothing in GCP
 """
@@ -160,7 +160,7 @@ def run(data_dir: Path, dry_run: bool = False) -> dict[str, int]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Load the Instacart CSV files into BigQuery (dataset raw)")
-    p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "Data", help="folder with the 6 CSV files")
+    p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data", help="folder with the 6 CSV files")
     p.add_argument("--dry-run", action="store_true", help="show the load plan without calling GCP")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

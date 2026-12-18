@@ -2,10 +2,10 @@ name: instacart-pipeline
 
 # CI/CD + scheduling
 #  test:      every push / PR to main - offline checks of the BigQuery pipeline: dbt models compile
-#             to valid BigQuery SQL, the quality checks are valid BigQuery SQL, and the loader and
-#             quality suite behave correctly against a mocked BigQuery client. No cloud account needed.
-#  bigquery:  nightly at 02:00 SGT and on manual run - `dbt build` (all models + 60 tests) and the
-#             data-quality suite against the BigQuery warehouse.
+#             to valid BigQuery SQL, and the loader behaves correctly against a mocked BigQuery client.
+#             No cloud account needed.
+#  bigquery:  nightly at 02:00 SGT and on manual run - `dbt build` (all models + 60 tests)
+#             against the BigQuery warehouse.
 #             Runs only when the repository variable GCP_PROJECT and the secret GCP_SA_KEY are set.
 on:
   push:
@@ -53,8 +53,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: data-quality-report
-          path: |
-            reports/data_quality_report.md
-            reports/data_quality_results.json
-            logs/
+          name: pipeline-logs
+          path: logs/

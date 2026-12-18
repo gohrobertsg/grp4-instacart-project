@@ -67,7 +67,7 @@ def run_notebook() -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Run the Instacart ELT pipeline on BigQuery")
-    p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "Data", help="folder with the 6 CSV files")
+    p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data", help="folder with the 6 CSV files")
     p.add_argument("--skip-load", action="store_true", help="skip step 1 (raw tables already loaded)")
     p.add_argument("--skip-notebook", action="store_true", help="skip step 3")
     a = p.parse_args()
